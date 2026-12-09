@@ -115,7 +115,7 @@ func TestBrokenInput(t *testing.T) {
 			"kubectl unknown type":       mustRead(t, "testdata/bad/kubectl-typo.txt"),
 			"kubectl empty list":         mustRead(t, "testdata/bad/kubectl-empty-list.yaml"),
 			"the file twice":             append(append([]byte{}, data...), data...),
-			"the other file instead"    : nil, // filled in below
+			"the other file instead":     nil, // filled in below
 		}
 		out := map[string]string{}
 		for name, b := range files {
