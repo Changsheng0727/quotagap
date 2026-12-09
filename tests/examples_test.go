@@ -104,17 +104,18 @@ func TestBrokenInput(t *testing.T) {
 			t.Fatal(err)
 		}
 		files := map[string][]byte{
-			"empty":                  nil,
-			"garbage":                garbage,
-			"first half":             data[:len(data)/2],
-			"cut in the last line":   data[:len(data)-3],
-			"helm error":             mustRead(t, "testdata/bad/helm-error.txt"),
-			"helm --set error":       mustRead(t, "testdata/bad/helm-set-error.txt"),
-			"kubectl unauthorized":   mustRead(t, "testdata/bad/kubectl-unauthorized.txt"),
-			"kubectl unknown type":   mustRead(t, "testdata/bad/kubectl-typo.txt"),
-			"kubectl empty list":     mustRead(t, "testdata/bad/kubectl-empty-list.yaml"),
-			"the file twice":         append(append([]byte{}, data...), data...),
-			"the other file instead": nil, // filled in below
+			"empty":                      nil,
+			"garbage":                    garbage,
+			"first half":                 data[:len(data)/2],
+			"cut in the last line":       data[:len(data)-3],
+			"helm error":                 mustRead(t, "testdata/bad/helm-error.txt"),
+			"helm --set error":           mustRead(t, "testdata/bad/helm-set-error.txt"),
+			"kustomize missing resource": mustRead(t, "testdata/bad/kustomize-missing-resource.txt"),
+			"kubectl unauthorized":       mustRead(t, "testdata/bad/kubectl-unauthorized.txt"),
+			"kubectl unknown type":       mustRead(t, "testdata/bad/kubectl-typo.txt"),
+			"kubectl empty list":         mustRead(t, "testdata/bad/kubectl-empty-list.yaml"),
+			"the file twice":             append(append([]byte{}, data...), data...),
+			"the other file instead"    : nil, // filled in below
 		}
 		out := map[string]string{}
 		for name, b := range files {
