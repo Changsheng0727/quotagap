@@ -1,0 +1,76 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: compute
+spec:
+  hard:
+    requests.cpu: "4"
+    requests.memory: 8Gi
+    limits.memory: 8Gi
+    requests.ephemeral-storage: 10Gi
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: aliases
+spec:
+  hard:
+    cpu: "4"
+    memory: 8Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: init-missing
+spec:
+  selector:
+    matchLabels: {app: a}
+  template:
+    metadata:
+      labels: {app: a}
+    spec:
+      initContainers:
+      - name: migrate
+        image: example.com/migrate:1
+      containers:
+      - name: app
+        image: example.com/app:1
+        resources:
+          requests: {cpu: 100m, memory: 128Mi}
+          limits: {memory: 128Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cpu-limit-only
+spec:
+  selector:
+    matchLabels: {app: b}
+  template:
+    metadata:
+      labels: {app: b}
+    spec:
+      containers:
+      - name: app
+        image: example.com/app:1
+        resources:
+          limits: {cpu: 200m, memory: 256Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: no-limits
+spec:
+  selector:
+    matchLabels: {app: c}
+  template:
+    metadata:
+      labels: {app: c}
+    spec:
+      containers:
+      - name: app
+        image: example.com/app:1
+        resources:
+          requests: {cpu: 100m, memory: 128Mi}
+      - name: proxy
+        image: example.com/proxy:1

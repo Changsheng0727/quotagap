@@ -1,0 +1,14 @@
+{
+  "name": "quotagap-marketplace",
+  "description": "Marketplace for quotagap, which checks Kubernetes manifests against a namespace's ResourceQuota and LimitRange before you deploy.",
+  "owner": {
+    "name": "Giulliano Macedo"
+  },
+  "plugins": [
+    {
+      "name": "quotagap",
+      "source": "./",
+      "description": "Check rendered Kubernetes manifests against a namespace's ResourceQuota and LimitRange before you deploy: pods admission will refuse, quotas the workloads don't fit, rolling updates that can't get a surge pod, autoscalers the quota stops early, and Jobs or Helm hooks with no room."
+    }
+  ]
+}

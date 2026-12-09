@@ -1,0 +1,69 @@
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: per-pod
+spec:
+  limits:
+  - type: Pod
+    max:
+      memory: 1Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: two-containers
+spec:
+  selector:
+    matchLabels: {app: t}
+  template:
+    metadata:
+      labels: {app: t}
+    spec:
+      containers:
+      - name: app
+        image: example.com/app:1
+        resources:
+          limits: {memory: 768Mi}
+      - name: cache
+        image: example.com/cache:1
+        resources:
+          limits: {memory: 512Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: init-heavy
+spec:
+  selector:
+    matchLabels: {app: i}
+  template:
+    metadata:
+      labels: {app: i}
+    spec:
+      initContainers:
+      - name: load
+        image: example.com/load:1
+        resources:
+          limits: {memory: 900Mi}
+      containers:
+      - name: app
+        image: example.com/app:1
+        resources:
+          limits: {memory: 256Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: unlimited
+spec:
+  selector:
+    matchLabels: {app: u}
+  template:
+    metadata:
+      labels: {app: u}
+    spec:
+      containers:
+      - name: app
+        image: example.com/app:1
+        resources:
+          requests: {memory: 256Mi}

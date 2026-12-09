@@ -1,0 +1,115 @@
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata:
+  name: quotagap-oracle-high
+value: 1000
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: besteffort
+spec:
+  hard:
+    pods: "1"
+  scopes: ["BestEffort"]
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: not-besteffort
+spec:
+  hard:
+    requests.cpu: "1"
+  scopes: ["NotBestEffort", "NotTerminating"]
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: terminating
+spec:
+  hard:
+    limits.memory: 1Gi
+  scopes: ["Terminating"]
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: high
+spec:
+  hard:
+    pods: "2"
+  scopeSelector:
+    matchExpressions:
+    - scopeName: PriorityClass
+      operator: In
+      values: ["quotagap-oracle-high"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: besteffort
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: be}
+  template:
+    metadata:
+      labels: {app: be}
+    spec:
+      containers:
+      - name: app
+        image: example.com/be:1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: burstable
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: bu}
+  template:
+    metadata:
+      labels: {app: bu}
+    spec:
+      containers:
+      - name: app
+        image: example.com/bu:1
+        resources:
+          requests: {cpu: 300m}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: important
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: imp}
+  template:
+    metadata:
+      labels: {app: imp}
+    spec:
+      priorityClassName: quotagap-oracle-high
+      containers:
+      - name: app
+        image: example.com/imp:1
+        resources:
+          requests: {cpu: 100m}
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: bounded
+spec:
+  parallelism: 3
+  template:
+    spec:
+      restartPolicy: Never
+      activeDeadlineSeconds: 600
+      containers:
+      - name: run
+        image: example.com/run:1
+        resources:
+          requests: {memory: 256Mi}
+          limits: {memory: 400Mi}

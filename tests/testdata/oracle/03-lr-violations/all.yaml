@@ -1,0 +1,110 @@
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: bounds
+spec:
+  limits:
+  - type: Container
+    min:
+      cpu: 50m
+      memory: 64Mi
+    max:
+      cpu: "2"
+      memory: 2Gi
+    default:
+      cpu: 500m
+      memory: 512Mi
+    defaultRequest:
+      cpu: 100m
+      memory: 128Mi
+    maxLimitRequestRatio:
+      memory: "2"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: too-big
+spec:
+  selector:
+    matchLabels: {app: a}
+  template:
+    metadata:
+      labels: {app: a}
+    spec:
+      containers:
+      - name: app
+        image: example.com/app:1
+        resources:
+          requests: {cpu: "1", memory: 1Gi}
+          limits: {cpu: "3", memory: 1Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: too-small
+spec:
+  selector:
+    matchLabels: {app: b}
+  template:
+    metadata:
+      labels: {app: b}
+    spec:
+      containers:
+      - name: app
+        image: example.com/app:1
+        resources:
+          requests: {cpu: 10m, memory: 128Mi}
+          limits: {cpu: 100m, memory: 128Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ratio
+spec:
+  selector:
+    matchLabels: {app: c}
+  template:
+    metadata:
+      labels: {app: c}
+    spec:
+      containers:
+      - name: app
+        image: example.com/app:1
+        resources:
+          requests: {memory: 128Mi}
+          limits: {memory: 1Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: request-over-default-limit
+spec:
+  selector:
+    matchLabels: {app: d}
+  template:
+    metadata:
+      labels: {app: d}
+    spec:
+      containers:
+      - name: app
+        image: example.com/app:1
+        resources:
+          requests: {cpu: 100m, memory: 1Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fine
+spec:
+  selector:
+    matchLabels: {app: e}
+  template:
+    metadata:
+      labels: {app: e}
+    spec:
+      containers:
+      - name: app
+        image: example.com/app:1
+        resources:
+          requests: {cpu: 200m, memory: 300Mi}
+          limits: {memory: 600Mi}

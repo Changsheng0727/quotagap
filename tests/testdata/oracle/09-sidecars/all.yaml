@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: compute
+spec:
+  hard:
+    requests.cpu: "2"
+    limits.cpu: "3"
+    requests.memory: 2Gi
+    limits.memory: 2Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: meshed
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  selector:
+    matchLabels: {app: m}
+  template:
+    metadata:
+      labels: {app: m}
+    spec:
+      initContainers:
+      - name: setup
+        image: example.com/setup:1
+        resources:
+          requests: {cpu: 600m, memory: 100Mi}
+          limits: {cpu: 600m, memory: 100Mi}
+      - name: proxy
+        image: example.com/proxy:1
+        restartPolicy: Always
+        resources:
+          requests: {cpu: 100m, memory: 128Mi}
+          limits: {cpu: 200m, memory: 128Mi}
+      - name: wait
+        image: example.com/wait:1
+        resources:
+          requests: {cpu: 400m, memory: 64Mi}
+          limits: {cpu: 400m, memory: 64Mi}
+      containers:
+      - name: app
+        image: example.com/app:1
+        resources:
+          requests: {cpu: 200m, memory: 256Mi}
+          limits: {cpu: 500m, memory: 256Mi}

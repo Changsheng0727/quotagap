@@ -1,0 +1,71 @@
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: compute
+spec:
+  hard:
+    requests.cpu: "2"
+    limits.memory: 3Gi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: worker
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: worker}
+  template:
+    metadata:
+      labels: {app: worker}
+    spec:
+      containers:
+      - name: app
+        image: example.com/worker:1
+        resources:
+          requests: {cpu: 500m, memory: 2Gi}
+          limits: {memory: 2Gi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 4
+  strategy:
+    rollingUpdate:
+      maxSurge: 50%
+      maxUnavailable: 0
+  selector:
+    matchLabels: {app: api}
+  template:
+    metadata:
+      labels: {app: api}
+    spec:
+      containers:
+      - name: app
+        image: example.com/api:1
+        resources:
+          requests: {cpu: 200m, memory: 128Mi}
+          limits: {memory: 128Mi}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: recreate
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: {app: r}
+  template:
+    metadata:
+      labels: {app: r}
+    spec:
+      containers:
+      - name: app
+        image: example.com/r:1
+        resources:
+          requests: {cpu: 100m, memory: 256Mi}
+          limits: {memory: 256Mi}

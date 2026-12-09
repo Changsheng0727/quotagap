@@ -1,0 +1,11 @@
+# A quota on memory limits and no LimitRange, as in runatlantis/helm-charts
+# issue 633.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: compute
+  namespace: ci
+spec:
+  hard:
+    limits.memory: 4Gi
+    pods: "10"

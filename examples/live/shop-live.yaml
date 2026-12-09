@@ -1,0 +1,57 @@
+# Output of kubectl get resourcequota,limitrange -n shop -o yaml from a kube-apiserver
+# v1.37.0 where the healthy shop runs, plus a search-reindex pod not in the manifests.
+apiVersion: v1
+items:
+- apiVersion: v1
+  kind: ResourceQuota
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"ResourceQuota","metadata":{"annotations":{},"name":"shop-quota","namespace":"shop"},"spec":{"hard":{"limits.memory":"20Gi","pods":"20","requests.cpu":"8","requests.memory":"16Gi"}}}
+    creationTimestamp: "2026-12-09T12:34:28Z"
+    name: shop-quota
+    namespace: shop
+    resourceVersion: "2232"
+    uid: ed39953e-bc48-4452-b84b-720b4d12487a
+  spec:
+    hard:
+      limits.memory: 20Gi
+      pods: "20"
+      requests.cpu: "8"
+      requests.memory: 16Gi
+  status:
+    hard:
+      limits.memory: 20Gi
+      pods: "20"
+      requests.cpu: "8"
+      requests.memory: 16Gi
+    used:
+      limits.memory: 14636Mi
+      pods: "8"
+      requests.cpu: 3450m
+      requests.memory: 14124Mi
+- apiVersion: v1
+  kind: LimitRange
+  metadata:
+    annotations:
+      kubectl.kubernetes.io/last-applied-configuration: |
+        {"apiVersion":"v1","kind":"LimitRange","metadata":{"annotations":{},"name":"defaults","namespace":"shop"},"spec":{"limits":[{"default":{"cpu":"500m","memory":"256Mi"},"defaultRequest":{"cpu":"100m","memory":"128Mi"},"max":{"memory":"4Gi"},"type":"Container"}]}}
+    creationTimestamp: "2026-12-09T12:34:28Z"
+    name: defaults
+    namespace: shop
+    resourceVersion: "2212"
+    uid: 7f385053-08b9-4c96-8ee9-f6e656e21a2f
+  spec:
+    limits:
+    - default:
+        cpu: 500m
+        memory: 256Mi
+      defaultRequest:
+        cpu: 100m
+        memory: 128Mi
+      max:
+        memory: 4Gi
+      type: Container
+kind: List
+metadata:
+  resourceVersion: ""

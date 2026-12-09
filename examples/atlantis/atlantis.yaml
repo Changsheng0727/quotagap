@@ -1,0 +1,295 @@
+# Rendered from the atlantis Helm chart 7.9.0 (runatlantis/helm-charts at 0d7ce07,
+# Apache-2.0, see LICENSE-atlantis-chart) with:
+#   helm template atlantis charts/atlantis --namespace ci --set initConfig.enabled=true \
+#     --set resources.requests.cpu=100m --set resources.requests.memory=1Gi --set resources.limits.memory=1Gi
+---
+# Source: atlantis/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: atlantis
+  namespace: ci
+  labels:
+    app: atlantis
+    chart: atlantis-7.9.0
+    helm.sh/chart: atlantis-7.9.0
+    release: atlantis
+    heritage: Helm
+---
+# Source: atlantis/templates/configmap-init-config.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: atlantis-init-config
+  namespace: ci
+  labels:
+    app: atlantis
+    chart: atlantis-7.9.0
+    helm.sh/chart: atlantis-7.9.0
+    release: atlantis
+    heritage: Helm
+data:
+  init-config.sh: |
+    #!/bin/sh
+    set -eoux pipefail
+    
+    # example for terragrunt
+    TG_VERSION="v0.67.5"
+    TG_SHA256_SUM="4e5ae67854a774be6419f7215733990b481662375dc0bd5f2eda05211a692cf0"
+    TG_FILE="${INIT_SHARED_DIR}/terragrunt"
+    wget https://github.com/gruntwork-io/terragrunt/releases/download/${TG_VERSION}/terragrunt_linux_amd64 -O "${TG_FILE}"
+    echo "${TG_SHA256_SUM}  ${TG_FILE}" | sha256sum -c
+    chmod 755 "${TG_FILE}"
+    terragrunt -v
+    
+    # example for terragrunt-atlantis-config
+    TAC_VERSION="1.18.0" # without v
+    TAC_SHA256_SUM="59178dcd3e426abf4b5d8fcb1ac8dbdea548a04aa64eaf39be200484a5e6f2ca"
+    TAC_FILE="${INIT_SHARED_DIR}/terragrunt-atlantis-config"
+    wget "https://github.com/transcend-io/terragrunt-atlantis-config/releases/download/v${TAC_VERSION}/terragrunt-atlantis-config_${TAC_VERSION}_linux_amd64"
+    echo "${TAC_SHA256_SUM}  terragrunt-atlantis-config_${TAC_VERSION}_linux_amd64" | sha256sum -c
+    cp -fv "terragrunt-atlantis-config_${TAC_VERSION}_linux_amd64" "${TAC_FILE}"
+    chmod 755 "${TAC_FILE}"
+    terragrunt-atlantis-config version
+---
+# Source: atlantis/templates/tests/test-atlantis-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: atlantis-tests
+  namespace: ci
+data:
+  tests.bats: |-
+    setup() {
+      apk add curl -q
+    }
+    @test "Atlantis UI is available" {
+      ATLANTIS_URL=http://atlantis.ci.svc.cluster.local:80
+      echo "Trying Atlantis at: $ATLANTIS_URL"
+      curl -v $ATLANTIS_URL
+    }
+---
+# Source: atlantis/templates/pvc.yaml
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: atlantis-data
+  namespace: ci
+  labels:
+    app: atlantis
+    chart: atlantis-7.9.0
+    helm.sh/chart: atlantis-7.9.0
+    release: atlantis
+    heritage: Helm
+spec:
+  accessModes: 
+  - ReadWriteOnce
+  resources:
+    requests:
+      # The biggest thing Atlantis stores is the Git repo when it checks it out.
+      # It deletes the repo after the pull request is merged.
+      storage: 5Gi
+---
+# Source: atlantis/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: atlantis
+  namespace: ci
+  labels:
+    app: atlantis
+    chart: atlantis-7.9.0
+    helm.sh/chart: atlantis-7.9.0
+    release: atlantis
+    heritage: Helm
+spec:
+  type: NodePort
+  ports:
+    - port: 80
+      targetPort: 4141
+      protocol: TCP
+      name: atlantis
+  selector:
+    app: atlantis
+    release: atlantis
+---
+# Source: atlantis/templates/statefulset.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: atlantis
+  namespace: ci
+  labels:
+    app: atlantis
+    chart: atlantis-7.9.0
+    helm.sh/chart: atlantis-7.9.0
+    release: atlantis
+    heritage: Helm
+spec:
+  serviceName: atlantis
+  replicas: 1
+  selector:
+    matchLabels:
+      app: atlantis
+      release: atlantis
+  template:
+    metadata:
+      labels:
+        app: atlantis
+        release: atlantis
+      annotations:
+        checksum/config: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+        checksum/repo-config: 44136fa355b3678a1146ad16f7e8649e94fb4fc21fe77e8310c060f61caaff8a
+        checksum/init-config: 1722e0ab03d9b5d2ff9e5c8d368cfea7a8184a2fe5bd006b328825f25fe4fec0
+    spec:
+      hostNetwork: false
+      serviceAccountName: atlantis
+      shareProcessNamespace: false
+      automountServiceAccountToken: true
+      securityContext: 
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        runAsUser: 100
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+      - name : atlantis-data
+        persistentVolumeClaim:
+          claimName: atlantis-data
+      - name: init-config
+        configMap:
+          name: atlantis-init-config
+          items:
+            - key: init-config.sh
+              path: init-config.sh
+              mode: 0555
+      - name: init-shared-path
+        emptyDir:
+          sizeLimit: 300Mi
+      initContainers:
+        - name: init-config
+          image: alpine:latest
+          imagePullPolicy: IfNotPresent
+          command:
+            - /init-config.sh
+          workingDir: /tmp
+          env:
+            - name: PATH
+              value: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/plugins
+            - name: INIT_SHARED_DIR
+              value: /plugins
+          volumeMounts:
+            - name: init-config
+              mountPath: /init-config.sh
+              subPath: init-config.sh
+            - name: init-shared-path
+              mountPath: /plugins
+      containers:
+        - name: atlantis
+          image: "ghcr.io/runatlantis/atlantis:v0.50.0"
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            seccompProfile:
+              type: RuntimeDefault
+          args:
+            - server
+          ports:
+          - name: atlantis
+            containerPort: 4141
+          env:
+          - name: PATH
+            value: /plugins:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+          - name: ATLANTIS_DEFAULT_TF_DISTRIBUTION
+            value: terraform
+          - name: ATLANTIS_DATA_DIR
+            value: /atlantis-data
+          - name: ATLANTIS_REPO_ALLOWLIST
+            value: "<replace-me>"
+          - name: ATLANTIS_PORT
+            value: "4141"
+          - name: INIT_SHARED_DIR
+            value: /plugins
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 4141
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 60
+            timeoutSeconds: 5
+            successThreshold: 1
+            failureThreshold: 5
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: 4141
+              scheme: HTTP
+            initialDelaySeconds: 5
+            periodSeconds: 60
+            timeoutSeconds: 5
+            successThreshold: 1
+            failureThreshold: 5
+          volumeMounts:
+          - name: atlantis-data
+            mountPath: /atlantis-data
+          - name: init-shared-path
+            mountPath: /plugins
+            readOnly: true
+          resources:
+            limits:
+              memory: 1Gi
+            requests:
+              cpu: 100m
+              memory: 1Gi
+---
+# Source: atlantis/templates/ingress.yaml
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: atlantis
+  namespace: ci
+  labels:
+    app: atlantis
+    chart: atlantis-7.9.0
+    helm.sh/chart: atlantis-7.9.0
+    release: atlantis
+    heritage: Helm
+spec:
+  rules:
+    -
+      http:
+        paths:
+          - path: /*
+            pathType: ImplementationSpecific
+            backend:
+              service:
+                name: atlantis
+                port:
+                  number: 80
+---
+# Source: atlantis/templates/tests/test-atlantis-pod.yaml
+apiVersion: v1
+kind: Pod
+metadata:
+  name: "atlantis-ui-test"
+  namespace: ci
+  annotations:
+    helm.sh/hook: test
+spec:
+  containers:
+    - name: atlantis-ui-test
+      image: bats/bats:1.9.0
+      command: ["/usr/local/bin/bats", "/tests/"]
+      volumeMounts:
+      - mountPath: /tests
+        name: tests
+        readOnly: true
+  volumes:
+  - name: tests
+    configMap:
+      name: atlantis-tests
+  restartPolicy: Never
